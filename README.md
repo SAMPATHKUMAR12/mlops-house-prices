@@ -4,6 +4,32 @@ Predicts California house prices with a scikit-learn model, served through FastA
 
 **Flow:** train → evaluate → save model → serve API → run in Docker
 
+## How it works
+
+```mermaid
+flowchart TD
+    subgraph train["1. Train"]
+        A[(California housing data)] --> B[src/train.py]
+        B --> C[Check error and R2 score]
+        C --> D[models/model.joblib]
+    end
+
+    subgraph package["2. Package"]
+        E[app/main.py] --> F[Docker image]
+    end
+
+    subgraph serve["3. Serve"]
+        G[User sends house details] --> L[FastAPI /predict]
+        L --> H{Input valid?}
+        H -->|No| I[422 error]
+        H -->|Yes| J[Model predicts]
+        J --> K[Price in USD]
+    end
+
+    D --> F
+    F -->|docker run| L
+```
+
 ## Results
 
 | Metric | Score |
