@@ -1,57 +1,107 @@
 # mlops-house-prices
 
-Predicts California house prices with a scikit-learn model, served through FastAPI and packaged with Docker.
-
-**Flow:** train → evaluate → save model → serve API → run in Docker
+Predicts California house prices with a scikit-learn model. Experiments are tracked in MLflow, the best model is saved in a model registry, and it is served through FastAPI in Docker.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    subgraph train["1. Train"]
-        A[(California housing data)] --> B[src/train.py]
-        B --> C[Check error and R2 score]
-        C --> D[models/model.joblib]
+    subgraph train["1. Train and track"]
+        A[(California housing data)] --> B[src/experiments.py<br/>trains 4 versions]
+        B --> C[(MLflow<br/>settings and scores)]
     end
 
-    subgraph package["2. Package"]
-        E[app/main.py] --> F[Docker image]
+    subgraph registry["2. Register"]
+        C --> D[src/register.py<br/>picks the highest R2]
+        D --> E[Model registry<br/>champion]
+        E --> F[models/model.joblib]
     end
 
-    subgraph serve["3. Serve"]
-        G[User sends house details] --> L[FastAPI /predict]
-        L --> H{Input valid?}
-        H -->|No| I[422 error]
-        H -->|Yes| J[Model predicts]
-        J --> K[Price in USD]
+    subgraph package["3. Package"]
+        G[app/main.py] --> H[Docker image]
     end
 
-    D --> F
-    F -->|docker run| L
+    subgraph serve["4. Serve"]
+        I[User sends house details] --> J[FastAPI /predict]
+        J --> K{Input valid?}
+        K -->|No| L[422 error]
+        K -->|Yes| M[Price in USD]
+    end
+
+    F --> H
+    H -->|docker run| J
 ```
 
 ## Results
 
-| Metric | Score |
+| Version | Average error | R2 score |
+|---|---|---|
+| baseline | $30,468 | 0.837 |
+| **more-trees (champion)** | **$28,587** | **0.853** |
+| slow-learner | $28,849 | 0.849 |
+| bigger-trees | $28,903 | 0.848 |
+
+All versions use the same training and test data, so the scores can be compared directly.
+
+## Tools
+
+| Tool | Used for |
 |---|---|
-| Average error | $30,468 |
-| R2 score | 0.837 |
+| scikit-learn | Training the model |
+| MLflow | Experiment tracking and model registry |
+| FastAPI | Prediction API and input validation |
+| pytest | API tests |
+| Docker | Packaging the API and model together |
+
+## Project structure
+
+```
+app/main.py            Prediction API
+src/train.py           Trains the baseline model
+src/experiments.py     Trains four versions and logs them to MLflow
+src/register.py        Registers the best version and saves it for the API
+tests/test_api.py      API tests
+Dockerfile             Builds the API image
+requirements.txt       Packages needed to run the API
+requirements-dev.txt   Extra packages for training and testing
+```
 
 ## Run it
 
 Requires Python 3.12+ and Docker. Commands are for Git Bash on Windows. On Linux or macOS, activate with `source .venv/bin/activate`.
 
+**1. Set up**
+
 ```bash
 python -m venv .venv
 source .venv/Scripts/activate
 python -m pip install -r requirements-dev.txt
-python src/train.py
+```
+
+**2. Train, register and test**
+
+```bash
+python src/experiments.py
+python src/register.py
 python -m pytest
+```
+
+**3. Run the API in Docker**
+
+```bash
 docker build -t house-price-api .
 docker run --rm -p 8000:8000 house-price-api
 ```
 
 Open http://localhost:8000/docs to try it.
+
+**4. View the experiments (optional)**
+
+```bash
+mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
+```
+
+Open http://localhost:5000 to compare the runs.
 
 ## Endpoints
 
@@ -60,6 +110,17 @@ Open http://localhost:8000/docs to try it.
 | `GET /health` | Health check |
 | `POST /predict` | Returns a predicted price in USD |
 
+Example request:
+
+```bash
+curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"median_income":5.0,"house_age":20,"average_rooms":6,"average_occupancy":3,"latitude":34.05,"longitude":-118.25}'
+```
+
+`median_income` is in units of $10,000, so `5.0` means $50,000. Invalid input, such as a negative income, returns a `422` error.
+
 ## Limitations
 
-The dataset is from the 1990 US census, so the predictions do not reflect today's prices.
+- The dataset is from the 1990 US census, so the predictions do not reflect today's prices.
+- The best version was chosen using the test set, so its score may be slightly optimistic.
