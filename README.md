@@ -190,6 +190,10 @@ python src/check_drift.py
 
 It creates two reports: `reports/normal.html` uses normal data, and `reports/changed.html` uses simulated data where incomes are 30% higher and houses are 10 years older.
 
+![Evidently report showing drift in MedInc and HouseAge](docs/images/drift-report.png)
+
+The report flags the whole dataset only when at least half of the features drift. Here 2 of 6 do, so the table shows drift for `MedInc` and `HouseAge` only.
+
 ## Endpoints
 
 | Endpoint | Description |
