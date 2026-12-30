@@ -116,6 +116,7 @@ All versions use the same training and test data, so the scores can be compared 
 | scikit-learn | Training the model |
 | MLflow | Experiment tracking and model registry |
 | FastAPI | Prediction API and input validation |
+| Evidently | Data drift reports |
 | pytest | API tests |
 | Docker | Packaging the API and model together |
 | GitHub Actions | Training, testing and publishing on every push |
@@ -128,11 +129,13 @@ src/train.py           Trains the baseline model
 src/experiments.py     Trains four versions and logs them to MLflow
 src/register.py        Registers the best version and saves it for the API
 src/check_model.py     Stops the pipeline if the model scores too low
+src/check_drift.py     Compares new data with the training data
 tests/test_api.py      API tests
 Dockerfile             Builds the API image
 .github/workflows/     CI/CD pipeline
 requirements.txt       Packages needed to run the API
 requirements-dev.txt   Extra packages for training and testing
+requirements-drift.txt Packages for the drift check
 ```
 
 ## Run it from source
@@ -171,6 +174,21 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db --port 5000
 ```
 
 Open http://localhost:5000 to compare the runs.
+
+## Data drift
+
+A model gets less reliable when new data stops looking like its training data. `src/check_drift.py` uses Evidently to compare each feature and flags any with a drift score of 0.1 or more.
+
+Evidently 0.7.23 does not work with pandas 3, so it runs in its own environment:
+
+```bash
+python -m venv .venv-drift
+source .venv-drift/Scripts/activate
+python -m pip install -r requirements-drift.txt
+python src/check_drift.py
+```
+
+It creates two reports: `reports/normal.html` uses normal data, and `reports/changed.html` uses simulated data where incomes are 30% higher and houses are 10 years older.
 
 ## Endpoints
 
