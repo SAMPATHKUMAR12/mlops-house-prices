@@ -1,12 +1,16 @@
-name: CI
+name: CI/CD
 
 on:
   push:
     branches: [main]
-  pull_request:
+  pull_request:  
 
 permissions:
   contents: read
+  packages: write         #allows the workflow to publish images
+
+env:
+  IMAGE: ghcr.io/sampathkumar12/mlops-house-prices
 
 jobs:
   train-test-build:
@@ -51,6 +55,17 @@ jobs:
         run: |
           docker run -d --name api -p 8000:8000 house-price-api
           curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors http://localhost:8000/health
+
+      - name: Publish the image
+        if: github.event_name == 'push'              #publishes only after a push to main. Pull requests are still tested, but not published.
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}         #is a temporary password that GitHub creates for each run
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag house-price-api "$IMAGE:latest"
+          docker tag house-price-api "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+          docker push "$IMAGE:$GITHUB_SHA"
 
       - name: Show container logs if something failed
         if: failure()
