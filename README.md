@@ -12,6 +12,8 @@ docker run --rm -p 8000:8000 ghcr.io/sampathkumar12/mlops-house-prices:latest
 
 Open http://localhost:8000/docs to try it.
 
+![A price prediction in the API docs page](docs/images/api-prediction.png)
+
 ## How it works
 
 ### Model workflow
@@ -104,6 +106,8 @@ flowchart TD
 | bigger-trees | $28,903 | 0.848 |
 
 All versions use the same training and test data, so the scores can be compared directly.
+
+![The four runs compared in MLflow](docs/images/mlflow-runs.png)
 
 ## Tools
 
