@@ -1,5 +1,7 @@
 # mlops-house-prices
 
+![CI/CD](https://github.com/SAMPATHKUMAR12/mlops-house-prices/actions/workflows/ci.yml/badge.svg)
+
 Predicts California house prices with a scikit-learn model. Experiments are tracked in MLflow, the best model is saved in a model registry, and it is served through FastAPI in Docker.
 
 ## How it works
@@ -52,6 +54,7 @@ All versions use the same training and test data, so the scores can be compared 
 | FastAPI | Prediction API and input validation |
 | pytest | API tests |
 | Docker | Packaging the API and model together |
+| GitHub Actions | Training, testing and publishing on every push |
 
 ## Project structure
 
@@ -60,13 +63,27 @@ app/main.py            Prediction API
 src/train.py           Trains the baseline model
 src/experiments.py     Trains four versions and logs them to MLflow
 src/register.py        Registers the best version and saves it for the API
+src/check_model.py     Stops the pipeline if the model scores too low
 tests/test_api.py      API tests
 Dockerfile             Builds the API image
+.github/workflows/     CI/CD pipeline
 requirements.txt       Packages needed to run the API
 requirements-dev.txt   Extra packages for training and testing
 ```
 
-## Run it
+## Quick start
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/sampathkumar12/mlops-house-prices:latest
+```
+
+Open http://localhost:8000/docs to try it.
+
+## CI/CD
+
+On every push to `main`, GitHub Actions trains the model, checks that its R2 score is at least 0.84, runs the tests, builds the Docker image and publishes it. If any step fails, nothing is published.
+
+## Run it from source
 
 Requires Python 3.12+ and Docker. Commands are for Git Bash on Windows. On Linux or macOS, activate with `source .venv/bin/activate`.
 
