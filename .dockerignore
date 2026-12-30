@@ -5,3 +5,5 @@
 tests/
 mlflow.db
 mlruns/
+.venv-drift/
+reports/
