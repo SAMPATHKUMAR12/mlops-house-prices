@@ -2,36 +2,96 @@
 
 ![CI/CD](https://github.com/SAMPATHKUMAR12/mlops-house-prices/actions/workflows/ci.yml/badge.svg)
 
-Predicts California house prices with a scikit-learn model. Experiments are tracked in MLflow, the best model is saved in a model registry, and it is served through FastAPI in Docker.
+Predicts California house prices with a scikit-learn model. Experiments are tracked in MLflow, the best model is saved in a model registry, and it is served through FastAPI in Docker. GitHub Actions trains, tests and publishes it on every push.
+
+## Quick start
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/sampathkumar12/mlops-house-prices:latest
+```
+
+Open http://localhost:8000/docs to try it.
 
 ## How it works
 
+### Model workflow
+
 ```mermaid
 flowchart TD
-    subgraph train["1. Train and track"]
-        A[(California housing data)] --> B[src/experiments.py<br/>trains 4 versions]
-        B --> C[(MLflow<br/>settings and scores)]
+    subgraph s1["1. Train and track: src/experiments.py"]
+        direction LR
+        A[(California housing<br/>1990 census)] --> B[Pick 6 features<br/>income, age, rooms,<br/>occupancy, location]
+        B --> C[Split data<br/>80% train, 20% test]
+        C --> D[Train 4 versions<br/>baseline, more-trees,<br/>slow-learner, bigger-trees]
+        D --> E[(MLflow<br/>settings, average<br/>error, R2)]
     end
 
-    subgraph registry["2. Register"]
-        C --> D[src/register.py<br/>picks the highest R2]
-        D --> E[Model registry<br/>champion]
-        E --> F[models/model.joblib]
+    subgraph s2["2. Register: src/register.py"]
+        direction LR
+        F[Find the run with<br/>the highest R2] --> G[Train it again with<br/>the same settings]
+        G --> H[(Model registry<br/>house-price-model<br/>champion)]
+        H --> I[models/model.joblib]
     end
 
-    subgraph package["3. Package"]
-        G[app/main.py] --> H[Docker image]
+    subgraph s3["3. Package: Dockerfile"]
+        direction LR
+        J[python:3.13-slim] --> K[Install<br/>requirements.txt]
+        K --> L[Copy app/<br/>and models/]
+        L --> M[Docker image<br/>house-price-api]
     end
 
-    subgraph serve["4. Serve"]
-        I[User sends house details] --> J[FastAPI /predict]
-        J --> K{Input valid?}
-        K -->|No| L[422 error]
-        K -->|Yes| M[Price in USD]
+    subgraph s4["4. Serve: app/main.py"]
+        direction LR
+        N[User sends<br/>POST /predict] --> O{Input valid?}
+        O -->|No| P[422 error]
+        O -->|Yes| Q[Model predicts]
+        Q --> R[Price in USD]
     end
 
-    F --> H
-    H -->|docker run| J
+    s1 --> s2
+    s2 --> s3
+    s3 -->|docker run, port 8000| s4
+```
+
+### CI/CD pipeline
+
+GitHub Actions runs this on every push to `main` and every pull request. Only pushes to `main` publish an image.
+
+```mermaid
+flowchart TD
+    T1[Push to main] --> s1
+    T2[Pull request] --> s1
+
+    subgraph s1["1. Prepare"]
+        direction LR
+        A[Get the code] --> B[Set up<br/>Python 3.13]
+        B --> C[Install<br/>requirements-dev.txt]
+        C --> D[Restore<br/>cached dataset]
+    end
+
+    subgraph s2["2. Train"]
+        direction LR
+        E[experiments.py<br/>trains 4 versions] --> F[register.py<br/>saves the champion]
+    end
+
+    s1 --> s2
+    s2 --> G{Model check<br/>R2 at least 0.84?}
+    G -->|Yes| H{API tests<br/>3 pass?}
+    H -->|Yes| I[Build Docker image]
+    I --> J{Container check<br/>/health responds?}
+    J -->|Yes| K{Push to main?}
+    G -->|No| X[Pipeline fails<br/>nothing is published]
+    H -->|No| X
+    J -->|No| X
+    K -->|No, pull request| Y[Finish<br/>checks only]
+    K -->|Yes| s3
+
+    subgraph s3["3. Publish to ghcr.io"]
+        direction LR
+        L[Log in with<br/>GITHUB_TOKEN] --> M[Tag image<br/>latest and commit ID]
+        M --> N[Push image]
+        N --> P[Run it anywhere<br/>with docker run]
+    end
 ```
 
 ## Results
@@ -70,18 +130,6 @@ Dockerfile             Builds the API image
 requirements.txt       Packages needed to run the API
 requirements-dev.txt   Extra packages for training and testing
 ```
-
-## Quick start
-
-```bash
-docker run --rm -p 8000:8000 ghcr.io/sampathkumar12/mlops-house-prices:latest
-```
-
-Open http://localhost:8000/docs to try it.
-
-## CI/CD
-
-On every push to `main`, GitHub Actions trains the model, checks that its R2 score is at least 0.84, runs the tests, builds the Docker image and publishes it. If any step fails, nothing is published.
 
 ## Run it from source
 
